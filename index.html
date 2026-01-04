@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Ring Display Fixed</title>
+<title>Ring Display – Fixed</title>
 
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 
@@ -13,77 +13,66 @@
 
 <body>
 
-<a-scene
-  cursor="rayOrigin: mouse"
-  style="background: url('assets/bg3.jpeg') center/cover no-repeat">
+<a-scene cursor="rayOrigin: mouse"
+         style="background: url('assets/bg3.jpeg') center/cover no-repeat">
 
   <!-- CAMERA -->
   <a-entity camera position="0 1.6 3"></a-entity>
 
   <!-- LIGHT -->
-  <a-light type="ambient" intensity="1"></a-light>
-  <a-light type="directional" intensity="1.2" position="1 2 1"></a-light>
+  <a-light type="ambient" intensity="1.1"></a-light>
+  <a-light type="directional" intensity="1.5" position="1 3 2"></a-light>
 
   <!-- SHOWCASE -->
   <a-entity id="showcase">
 
     <!-- ITEM 1 -->
     <a-entity class="item" position="-2 0 -2">
-      <a-box width="1.4" height="0.35" depth="1.4" color="#0b0b0b"></a-box>
-
-      <a-text value="Gold Ring"
-              align="center"
-              color="#FFD700"
-              position="0 0.6 0"
-              width="3"></a-text>
-
+      <a-box width="1.4" height="0.3" depth="1.4" color="#0b0b0b"></a-box>
+      <a-text value="Diamond Ring" align="center"
+              color="#FFD700" position="0 0.55 0" width="3"></a-text>
       <a-entity gltf-model="assets/ring1.glb"
-                position="0 0.5 0"
-                scale="0.3 0.3 0.3"
-                ring-item></a-entity>
+                rotation="0 90 0"
+                normalize-ring
+                auto-rotate="speed:10"
+                ring-item>
+      </a-entity>
     </a-entity>
 
     <!-- ITEM 2 -->
     <a-entity class="item" position="0 0 -2">
-      <a-box width="1.4" height="0.35" depth="1.4" color="#0b0b0b"></a-box>
-
-      <a-text value="Diamond Ring"
-              align="center"
-              color="#FFD700"
-              position="0 0.6 0"
-              width="3"></a-text>
-
+      <a-box width="1.4" height="0.3" depth="1.4" color="#0b0b0b"></a-box>
+      <a-text value="Silver Ring" align="center"
+              color="#FFD700" position="0 0.55 0" width="3"></a-text>
       <a-entity gltf-model="assets/ring2.glb"
-                position="0 0.5 0"
-                scale="0.3 0.3 0.3"
-                ring-item></a-entity>
+                rotation="0 90 0"
+                normalize-ring
+                auto-rotate="speed:10"
+                ring-item>
+      </a-entity>
     </a-entity>
 
     <!-- ITEM 3 -->
     <a-entity class="item" position="2 0 -2">
-      <a-box width="1.4" height="0.35" depth="1.4" color="#0b0b0b"></a-box>
-
-      <a-text value="Silver Ring"
-              align="center"
-              color="#FFD700"
-              position="0 0.6 0"
-              width="3"></a-text>
-
+      <a-box width="1.4" height="0.3" depth="1.4" color="#0b0b0b"></a-box>
+      <a-text value="Gold Ring" align="center"
+              color="#FFD700" position="0 0.55 0" width="3"></a-text>
       <a-entity gltf-model="assets/ring3.glb"
-                position="0 0.5 0"
-                scale="0.3 0.3 0.3"
-                ring-item></a-entity>
+                rotation="0 90 0"
+                normalize-ring
+                auto-rotate="speed:10"
+                ring-item>
+      </a-entity>
     </a-entity>
 
   </a-entity>
 
   <!-- CLOSE BUTTON -->
   <a-plane id="closeBtn"
-    position="0 2.3 -1.2"
-    width="0.5"
-    height="0.25"
-    color="#222"
-    visible="false">
+           position="0 2.3 -1.2"
+           width="0.6" height="0.28"
+           color="#222"
+           visible="false">
     <a-text value="CLOSE"
             align="center"
             color="#FFD700"
@@ -94,8 +83,49 @@
 
 <script>
 let focusedRing = null;
-let originalState = new Map();
+let saved = null;
 
+/* AUTO ROTATE */
+AFRAME.registerComponent('auto-rotate', {
+  schema: { speed: { type: 'number', default: 20 } },
+  tick: function (time, delta) {
+    this.el.object3D.rotation.y +=
+      THREE.MathUtils.degToRad(this.data.speed * delta / 1000);
+  }
+});
+
+/* NORMALIZE RING AND ALIGN BOTTOM TO CUBE */
+AFRAME.registerComponent('normalize-ring', {
+  init() {
+    this.el.addEventListener('model-loaded', () => {
+      const obj = this.el.object3D;
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const max = Math.max(size.x, size.y, size.z);
+
+      // Normalize scale
+      const scale = 0.55 / max;
+      this.el.setAttribute('scale', `${scale} ${scale} ${scale}`);
+
+      // Recalculate bounding box after scaling
+      const boxScaled = new THREE.Box3().setFromObject(obj);
+
+      // Move model up so bottom aligns with y=0 (cube top)
+      const minY = boxScaled.min.y;
+      this.el.object3D.position.y -= minY;
+
+      // Save normalized data for restore
+      const normalizedData = {
+        pos: { x: this.el.object3D.position.x, y: this.el.object3D.position.y, z: this.el.object3D.position.z },
+        scale: { x: scale, y: scale, z: scale },
+        rot: this.el.getAttribute('rotation')
+      };
+      this.el.setAttribute('data-normalized', JSON.stringify(normalizedData));
+    });
+  }
+});
+
+/* CLICK TO FOCUS */
 AFRAME.registerComponent('ring-item', {
   init() {
     this.el.addEventListener('click', () => openRing(this.el));
@@ -104,78 +134,63 @@ AFRAME.registerComponent('ring-item', {
 
 function openRing(ring) {
   if (focusedRing) return;
-
   focusedRing = ring;
-  const wrapper = ring.parentEl;
 
-  originalState.set(ring, {
-    ringPos: ring.getAttribute('position'),
-    ringScale: ring.getAttribute('scale'),
-    ringRot: ring.getAttribute('rotation'),
-    wrapperPos: wrapper.getAttribute('position')
-  });
+  const norm = JSON.parse(ring.getAttribute('data-normalized'));
+  saved = norm;
 
+  // Hide other rings
   document.querySelectorAll('.item').forEach(i => {
-    if (i !== wrapper) i.setAttribute('visible', false);
+    if (i !== ring.parentEl) i.setAttribute('visible', false);
   });
 
-  ring.setAttribute('position', '0 1.3 -1.3');
-  ring.setAttribute('scale', '1.1 1.1 1.1');
+  // Calculate proper Y for enlarged ring so it stays standing
+  const obj = ring.object3D;
+  const box = new THREE.Box3().setFromObject(obj);
+  const height = box.getSize(new THREE.Vector3()).y;
+  const focusY = 1.4 + height / 2; // cube top (1.4) + half height
+
+  ring.setAttribute('position', { x: 0, y: focusY, z: -1.3 });
+  ring.setAttribute('scale', '1.2 1.2 1.2');
   ring.setAttribute('drag-rotate', '');
 
   document.getElementById('closeBtn').setAttribute('visible', true);
 }
 
+/* DRAG ROTATE */
 AFRAME.registerComponent('drag-rotate', {
   init() {
-    this.drag = false;
-    this.prevX = 0;
-    this.prevY = 0;
+    let dragging = false, px = 0, py = 0;
 
-    window.addEventListener('mousedown', e => {
-      this.drag = true;
-      this.prevX = e.clientX;
-      this.prevY = e.clientY;
-    });
-
+    window.addEventListener('mousedown', e => { dragging = true; px = e.clientX; py = e.clientY; });
     window.addEventListener('mousemove', e => {
-      if (!this.drag) return;
-
-      const dx = e.clientX - this.prevX;
-      const dy = e.clientY - this.prevY;
-
-      const rot = this.el.getAttribute('rotation');
-      this.el.setAttribute('rotation', {
-        x: rot.x + dy * 0.4,
-        y: rot.y + dx * 0.4,
-        z: rot.z
-      });
-
-      this.prevX = e.clientX;
-      this.prevY = e.clientY;
+      if (!dragging) return;
+      const dx = e.clientX - px, dy = e.clientY - py;
+      const r = this.el.getAttribute('rotation');
+      this.el.setAttribute('rotation', {x: r.x + dy*0.4, y: r.y + dx*0.4, z: r.z});
+      px = e.clientX; py = e.clientY;
     });
-
-    window.addEventListener('mouseup', () => this.drag = false);
+    window.addEventListener('mouseup', () => dragging = false);
   }
 });
 
-document.getElementById('closeBtn').addEventListener('click', () => {
+/* CLOSE */
+document.getElementById('closeBtn').onclick = () => {
   if (!focusedRing) return;
 
-  const data = originalState.get(focusedRing);
-  const wrapper = focusedRing.parentEl;
-
   focusedRing.removeAttribute('drag-rotate');
-  focusedRing.setAttribute('position', data.ringPos);
-  focusedRing.setAttribute('scale', data.ringScale);
-  focusedRing.setAttribute('rotation', data.ringRot);
-  wrapper.setAttribute('position', data.wrapperPos);
+
+  // Restore normalized position, scale, rotation
+  const norm = JSON.parse(focusedRing.getAttribute('data-normalized'));
+  focusedRing.setAttribute('position', norm.pos);
+  focusedRing.setAttribute('scale', norm.scale);
+  focusedRing.setAttribute('rotation', norm.rot);
 
   document.querySelectorAll('.item').forEach(i => i.setAttribute('visible', true));
-
   document.getElementById('closeBtn').setAttribute('visible', false);
+
   focusedRing = null;
-});
+};
 </script>
 
 </body>
